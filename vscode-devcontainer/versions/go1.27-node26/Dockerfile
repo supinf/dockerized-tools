@@ -3,8 +3,8 @@
 # ==============================================================================
 # Global Arguments
 # ==============================================================================
-ARG GO_VERSION=1.27.4
-ARG DEBIAN_VERSION=trixie-20261104
+ARG GO_VERSION=1.27.5
+ARG DEBIAN_VERSION=trixie-20261218
 
 # ==============================================================================
 # Stage 0: Go SDK (Target Architecture)
@@ -22,23 +22,23 @@ ENV CGO_ENABLED=0 \
     GOOS=linux \
     GOARCH=${TARGETARCH}
 
-ENV GOPLS_VERSION=v0.24.0 \
-    GOTOOLS_VERSION=v0.52.0 \
-    TBLS_VERSION=v1.96.1 \
-    AIR_VERSION=v1.67.4 \
+ENV GOPLS_VERSION=v0.25.0 \
+    GOTOOLS_VERSION=v0.54.0 \
+    TBLS_VERSION=v1.97.0 \
+    AIR_VERSION=v1.68.0 \
     DELVE_VERSION=v1.27.2 \
     MOCKGEN_VERSION=v0.6.0 \
-    TEMPL_VERSION=v0.3.1100 \
-    BUF_VERSION=v1.75.0 \
-    PROTOC_GEN_VALIDATE_VERSION=v1.3.3 \
+    TEMPL_VERSION=v0.3.1118 \
+    BUF_VERSION=v1.76.0 \
+    PROTOC_GEN_VALIDATE_VERSION=v1.3.4 \
     PROTOC_GEN_GO_VERSION=v1.36.12 \
     PROTOC_GEN_GO_GRPC_VERSION=v1.6.2 \
-    PROTOC_GEN_CONNECT_GO_VERSION=v1.21.1 \
-    GRPC_GATEWAY_VERSION=v2.33.0 \
-    OAPI_VERSION=v2.8.2 \
-    GOLANGCI_LINT_VERSION=v2.15.0 \
+    PROTOC_GEN_CONNECT_GO_VERSION=v2.2.0 \
+    GRPC_GATEWAY_VERSION=v2.35.0 \
+    OAPI_VERSION=v2.9.0 \
+    GOLANGCI_LINT_VERSION=v2.16.0 \
     CONFTEST_VERSION=v0.71.1 \
-    D2_VERSION=v0.9.0
+    D2_VERSION=v0.12.0
 
 RUN --mount=type=cache,target=/go/pkg/mod,sharing=locked \
     --mount=type=cache,target=/root/.cache/go-build,sharing=locked \
@@ -53,7 +53,7 @@ RUN --mount=type=cache,target=/go/pkg/mod,sharing=locked \
     go install -ldflags="-s -w" github.com/envoyproxy/protoc-gen-validate/cmd/protoc-gen-validate-go@${PROTOC_GEN_VALIDATE_VERSION} && \
     go install -ldflags="-s -w" google.golang.org/protobuf/cmd/protoc-gen-go@${PROTOC_GEN_GO_VERSION} && \
     go install -ldflags="-s -w" google.golang.org/grpc/cmd/protoc-gen-go-grpc@${PROTOC_GEN_GO_GRPC_VERSION} && \
-    go install -ldflags="-s -w" connectrpc.com/connect/cmd/protoc-gen-connect-go@${PROTOC_GEN_CONNECT_GO_VERSION} && \
+    go install -ldflags="-s -w" connectrpc.com/connect/v2/cmd/protoc-gen-connect-go@${PROTOC_GEN_CONNECT_GO_VERSION} && \
     go install -ldflags="-s -w" github.com/grpc-ecosystem/grpc-gateway/v2/protoc-gen-grpc-gateway@${GRPC_GATEWAY_VERSION} && \
     go install -ldflags="-s -w" github.com/grpc-ecosystem/grpc-gateway/v2/protoc-gen-openapiv2@${GRPC_GATEWAY_VERSION} && \
     go install -ldflags="-s -w" github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@${OAPI_VERSION} && \
@@ -170,20 +170,20 @@ RUN --mount=type=cache,target=/var/cache/apt/archives,id=apt-archives-${TARGETAR
 # ------------------------------------------------------------------------------
 # Python Tools (uv など)
 # ------------------------------------------------------------------------------
-ENV UV_VERSION=0.13.7
+ENV UV_VERSION=0.14.0
 RUN curl -LsSf "https://astral.sh/uv/${UV_VERSION}/install.sh" | sh \
     && /root/.local/bin/uv --version | grep -q "${UV_VERSION}"
 ENV PATH=/root/.local/bin:$PATH \
-    CHECKOV_VERSION=3.4.4
+    CHECKOV_VERSION=3.4.15
 
 RUN uv tool install "checkov==${CHECKOV_VERSION}"
 
 # ------------------------------------------------------------------------------
 # Node.js Tools (pnpm, rulesync など)
 # ------------------------------------------------------------------------------
-ENV NPM_VERSION=12.2.2 \
-    NODE_VERSION=26.13.1 \
-    PNPM_VERSION=12.18.0 \
+ENV NPM_VERSION=12.2.3 \
+    NODE_VERSION=26.15.1 \
+    PNPM_VERSION=12.30.1 \
     RULESYNC_VERSION=43.8.0
 
 RUN curl -fsSL https://deb.nodesource.com/setup_current.x | bash - \
@@ -220,8 +220,8 @@ RUN --mount=type=cache,target=/var/cache/apt/archives,id=apt-archives-${TARGETAR
 # postCreateCommand で「pnpm exec playwright install chromium --no-shell」を
 # 実行してプロジェクト側の revision にインストールすること。
 # Playwright MCP（.mcp.json）は別バージョンのため npx が自動解決する。
-ENV PLAYWRIGHT_BROWSERS_VERSION=1.65.0 \
-    PLAYWRIGHT_CLI_VERSION=0.1.24 \
+ENV PLAYWRIGHT_BROWSERS_VERSION=1.66.1 \
+    PLAYWRIGHT_CLI_VERSION=0.1.27 \
     PLAYWRIGHT_BROWSERS_PATH=/root/.cache/ms-playwright
 
 # /usr/local/bin/chrome: chromium (full build) 実体への symlink。
@@ -282,11 +282,11 @@ RUN case ${TARGETARCH} in \
 ENV GOOGLE_CLOUD_LOCATION=global \
     GOOGLE_GENAI_USE_VERTEXAI=true \
     ADK_SUPPRESS_GEMINI_LITELLM_WARNINGS=true \
-    ANTIGRAVITY_VERSION=1.5.6 \
-    ANTIGRAVITY_AMD64_URL=https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.6-6212266538958848/linux-x64/cli_linux_x64.tar.gz \
-    ANTIGRAVITY_AMD64_SHA512=0c67824908caf9cc3156699802b8097f2fd02c4608ae9293c9aa7f17e1bcd342c4b9c2e158388253a37804ef6bd9c6b1d25cfaca3c07bbb7587378fc91839bb4 \
-    ANTIGRAVITY_ARM64_URL=https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.6-6212266538958848/linux-arm/cli_linux_arm64.tar.gz \
-    ANTIGRAVITY_ARM64_SHA512=ed103a9e2f10d99eaf2988d2ace55ffffa08b6f9d3b2297459dc42617dfa2386ed984b1231efda4d93279a1deaab9a7e51b85ed06938527870aaec21bba27254
+    ANTIGRAVITY_VERSION=1.6.1 \
+    ANTIGRAVITY_AMD64_URL=https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.1-5833254750781440/linux-x64/cli_linux_x64.tar.gz \
+    ANTIGRAVITY_AMD64_SHA512=30b9f46b8d3574f6b264ea4599d98ef026e32b46e0bcb1605221d8e2796968adf7ab5e5fafefde73719bca5fc3cc481fdc2716061d0463c76961533e3ebcf2c0 \
+    ANTIGRAVITY_ARM64_URL=https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.1-5833254750781440/linux-arm/cli_linux_arm64.tar.gz \
+    ANTIGRAVITY_ARM64_SHA512=285b61051acd1d6ff45caf837e7ec8c967fd19ebaae3f9f497f1e1518d90c7eed0cff59a5d210d59f52488655868e405f4fef4cd3d9c9908cd7288edf75cd474
 
 RUN case ${TARGETARCH} in \
          "amd64") AGY_URL="${ANTIGRAVITY_AMD64_URL}"; AGY_SHA512="${ANTIGRAVITY_AMD64_SHA512}" ;; \
@@ -307,8 +307,8 @@ RUN case ${TARGETARCH} in \
 # ARCHGATE_GIT_SHA: the git commit SHA corresponding to ARCHGATE_VERSION.
 # Update both together when bumping the version.
 # To find the SHA: npm view archgate@<version> gitHead
-ENV ARCHGATE_VERSION=0.61.0 \
-    ARCHGATE_GIT_SHA=f65d99f56d02757cca94d53f6d717333770e0170 \
+ENV ARCHGATE_VERSION=0.63.0 \
+    ARCHGATE_GIT_SHA=22df2f144b410c8519b8fca4c4a41829376c2e15 \
     ARCHGATE_TELEMETRY=0
 
 RUN if [ "$TARGETARCH" = "arm64" ]; then \
@@ -347,9 +347,9 @@ RUN case ${TARGETARCH} in \
 # Lefthook
 # ------------------------------------------------------------------------------
 # LEFTHOOK_SHA256_*: from https://github.com/evilmartians/lefthook/releases/download/v${LEFTHOOK_VERSION}/lefthook_checksums.txt
-ENV LEFTHOOK_VERSION=2.2.2 \
-    LEFTHOOK_SHA256_X86_64=2b8d7fd52771f26d7a50260ef10cd6fe704d66f60102e566362b84da09884ab7 \
-    LEFTHOOK_SHA256_ARM64=f28231481dc0539776165565d4c3a425a775b047030708b914d52ff91be3a536
+ENV LEFTHOOK_VERSION=2.3.3 \
+    LEFTHOOK_SHA256_X86_64=bea48e8c288466c8cd8a4dfbda120ccbab011c69d1b567f799f9f439f1df62f8 \
+    LEFTHOOK_SHA256_ARM64=d36fc356dc23507eff3f414906fa14a6a2c4a5a869ca2db971fcdf6d40150a20
 
 RUN case ${TARGETARCH} in \
          "amd64") LEFTHOOK_ARCH="x86_64"; LEFTHOOK_SHA256="${LEFTHOOK_SHA256_X86_64}" ;; \

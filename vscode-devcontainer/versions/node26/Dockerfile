@@ -3,7 +3,7 @@
 # ==============================================================================
 # Global Arguments
 # ==============================================================================
-ARG DEBIAN_VERSION=trixie-20261104
+ARG DEBIAN_VERSION=trixie-20261218
 
 # ==============================================================================
 # Development Environment
@@ -80,20 +80,20 @@ RUN --mount=type=cache,target=/var/cache/apt/archives,id=apt-archives-${TARGETAR
 # ------------------------------------------------------------------------------
 # Python Tools (uv など)
 # ------------------------------------------------------------------------------
-ENV UV_VERSION=0.13.7
+ENV UV_VERSION=0.14.0
 RUN curl -LsSf "https://astral.sh/uv/${UV_VERSION}/install.sh" | sh \
     && /root/.local/bin/uv --version | grep -q "${UV_VERSION}"
 ENV PATH=/root/.local/bin:$PATH \
-    CHECKOV_VERSION=3.4.4
+    CHECKOV_VERSION=3.4.15
 
 RUN uv tool install "checkov==${CHECKOV_VERSION}"
 
 # ------------------------------------------------------------------------------
 # Node.js Tools (pnpm, rulesync など)
 # ------------------------------------------------------------------------------
-ENV NPM_VERSION=12.2.2 \
-    NODE_VERSION=26.13.1 \
-    PNPM_VERSION=12.18.0 \
+ENV NPM_VERSION=12.2.3 \
+    NODE_VERSION=26.15.1 \
+    PNPM_VERSION=12.30.1 \
     RULESYNC_VERSION=43.8.0
 
 RUN curl -fsSL https://deb.nodesource.com/setup_current.x | bash - \
@@ -130,8 +130,8 @@ RUN --mount=type=cache,target=/var/cache/apt/archives,id=apt-archives-${TARGETAR
 # postCreateCommand で「pnpm exec playwright install chromium --no-shell」を
 # 実行してプロジェクト側の revision にインストールすること。
 # Playwright MCP（.mcp.json）は別バージョンのため npx が自動解決する。
-ENV PLAYWRIGHT_BROWSERS_VERSION=1.65.0 \
-    PLAYWRIGHT_CLI_VERSION=0.1.24 \
+ENV PLAYWRIGHT_BROWSERS_VERSION=1.66.1 \
+    PLAYWRIGHT_CLI_VERSION=0.1.27 \
     PLAYWRIGHT_BROWSERS_PATH=/root/.cache/ms-playwright
 
 # /usr/local/bin/chrome: chromium (full build) 実体への symlink。
@@ -169,8 +169,8 @@ RUN case ${TARGETARCH} in \
 # ARCHGATE_GIT_SHA: the git commit SHA corresponding to ARCHGATE_VERSION.
 # Update both together when bumping the version.
 # To find the SHA: npm view archgate@<version> gitHead
-ENV ARCHGATE_VERSION=0.61.0 \
-    ARCHGATE_GIT_SHA=f65d99f56d02757cca94d53f6d717333770e0170 \
+ENV ARCHGATE_VERSION=0.63.0 \
+    ARCHGATE_GIT_SHA=22df2f144b410c8519b8fca4c4a41829376c2e15 \
     ARCHGATE_TELEMETRY=0
 
 RUN if [ "$TARGETARCH" = "arm64" ]; then \
@@ -209,9 +209,9 @@ RUN case ${TARGETARCH} in \
 # Lefthook
 # ------------------------------------------------------------------------------
 # LEFTHOOK_SHA256_*: from https://github.com/evilmartians/lefthook/releases/download/v${LEFTHOOK_VERSION}/lefthook_checksums.txt
-ENV LEFTHOOK_VERSION=2.2.2 \
-    LEFTHOOK_SHA256_X86_64=2b8d7fd52771f26d7a50260ef10cd6fe704d66f60102e566362b84da09884ab7 \
-    LEFTHOOK_SHA256_ARM64=f28231481dc0539776165565d4c3a425a775b047030708b914d52ff91be3a536
+ENV LEFTHOOK_VERSION=2.3.3 \
+    LEFTHOOK_SHA256_X86_64=bea48e8c288466c8cd8a4dfbda120ccbab011c69d1b567f799f9f439f1df62f8 \
+    LEFTHOOK_SHA256_ARM64=d36fc356dc23507eff3f414906fa14a6a2c4a5a869ca2db971fcdf6d40150a20
 
 RUN case ${TARGETARCH} in \
          "amd64") LEFTHOOK_ARCH="x86_64"; LEFTHOOK_SHA256="${LEFTHOOK_SHA256_X86_64}" ;; \
