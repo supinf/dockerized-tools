@@ -23,12 +23,12 @@ jobs:
       matrix:
         include:
           - image_name: vscode-devcontainer
-            image_tag: 20261220
+            image_tag: 20261231
             filter_ref: gh-devcontainer
             dockerfile_path: vscode-devcontainer/versions/node26/
             platforms: linux/amd64,linux/arm64
           - image_name: vscode-devcontainer
-            image_tag: 20261220-go
+            image_tag: 20261231-go
             filter_ref: gh-devcontainer
             dockerfile_path: vscode-devcontainer/versions/go1.27-node26/
             platforms: linux/amd64,linux/arm64

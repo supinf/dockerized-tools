@@ -5,16 +5,20 @@
 # ==============================================================================
 ARG GO_VERSION=1.27.5
 ARG DEBIAN_VERSION=trixie-20261218
+# バージョンを上げるときは digest も取り直すこと
+# docker buildx imagetools inspect golang:<GO_VERSION>-bookworm
+ARG GO_IMAGE_DIGEST=sha256:d545147393d9f53226bb60624f0f53a6173493c9d3eb456ec800e15b9152036e
+ARG DEBIAN_IMAGE_DIGEST=sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c
 
 # ==============================================================================
 # Stage 0: Go SDK (Target Architecture)
 # ==============================================================================
-FROM golang:${GO_VERSION}-bookworm AS go-sdk
+FROM golang:${GO_VERSION}-bookworm@${GO_IMAGE_DIGEST} AS go-sdk
 
 # ==============================================================================
 # Stage 1: Go Tool Builder (Cross-Compilation)
 # ==============================================================================
-FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-bookworm AS tool-builder
+FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-bookworm@${GO_IMAGE_DIGEST} AS tool-builder
 
 ARG TARGETARCH
 
@@ -24,8 +28,8 @@ ENV CGO_ENABLED=0 \
 
 ENV GOPLS_VERSION=v0.25.0 \
     GOTOOLS_VERSION=v0.54.0 \
-    TBLS_VERSION=v1.97.0 \
-    AIR_VERSION=v1.68.0 \
+    TBLS_VERSION=v1.98.0 \
+    AIR_VERSION=v1.69.0 \
     DELVE_VERSION=v1.27.2 \
     MOCKGEN_VERSION=v0.6.0 \
     TEMPL_VERSION=v0.3.1118 \
@@ -38,7 +42,7 @@ ENV GOPLS_VERSION=v0.25.0 \
     OAPI_VERSION=v2.9.0 \
     GOLANGCI_LINT_VERSION=v2.16.0 \
     CONFTEST_VERSION=v0.71.1 \
-    D2_VERSION=v0.12.0
+    D2_VERSION=v0.12.1
 
 RUN --mount=type=cache,target=/go/pkg/mod,sharing=locked \
     --mount=type=cache,target=/root/.cache/go-build,sharing=locked \
@@ -68,7 +72,7 @@ RUN --mount=type=cache,target=/go/pkg/mod,sharing=locked \
 # ==============================================================================
 # Stage 2: Development Environment
 # ==============================================================================
-FROM debian:${DEBIAN_VERSION}
+FROM debian:${DEBIAN_VERSION}@${DEBIAN_IMAGE_DIGEST}
 # FROM dhi.io/debian-base:${DEBIAN_VERSION}
 
 ARG TARGETARCH
@@ -130,8 +134,8 @@ RUN curl -L -o flyway.tar.gz https://repo1.maven.org/maven2/org/flywaydb/flyway-
 # ------------------------------------------------------------------------------
 # OpenAPI Generator
 # ------------------------------------------------------------------------------
-ENV OPENAPI_GENERATOR_VERSION=7.27.0 \
-    OPENAPI_GENERATOR_SHA1=1c5eb64ca278d5b018342b15594353a6569fbc9a
+ENV OPENAPI_GENERATOR_VERSION=7.29.0 \
+    OPENAPI_GENERATOR_SHA1=b2f2dabcc69dd8c0cc8258fecee15025623844c4
 
 RUN mkdir -p /opt/openapi-generator \
     && curl -fsSL "https://repo1.maven.org/maven2/org/openapitools/openapi-generator-cli/${OPENAPI_GENERATOR_VERSION}/openapi-generator-cli-${OPENAPI_GENERATOR_VERSION}.jar" -o /opt/openapi-generator/openapi-generator-cli.jar \
@@ -174,7 +178,7 @@ ENV UV_VERSION=0.14.0
 RUN curl -LsSf "https://astral.sh/uv/${UV_VERSION}/install.sh" | sh \
     && /root/.local/bin/uv --version | grep -q "${UV_VERSION}"
 ENV PATH=/root/.local/bin:$PATH \
-    CHECKOV_VERSION=3.4.15
+    CHECKOV_VERSION=3.4.20
 
 RUN uv tool install "checkov==${CHECKOV_VERSION}"
 
@@ -183,9 +187,10 @@ RUN uv tool install "checkov==${CHECKOV_VERSION}"
 # ------------------------------------------------------------------------------
 ENV NPM_VERSION=12.2.3 \
     NODE_VERSION=26.15.1 \
-    PNPM_VERSION=12.30.1 \
-    RULESYNC_VERSION=43.8.0
+    PNPM_VERSION=12.31.0 \
+    RULESYNC_VERSION=59.0.0
 
+# nosemgrep: supply-chain-curl-pipe-shell -- apt リポジトリの登録だけで、nodejs の版は次行で固定している
 RUN curl -fsSL https://deb.nodesource.com/setup_current.x | bash - \
     && apt-get install -y --no-install-recommends "nodejs=${NODE_VERSION}-1nodesource1"
 
@@ -225,17 +230,16 @@ ENV PLAYWRIGHT_BROWSERS_VERSION=1.66.1 \
     PLAYWRIGHT_BROWSERS_PATH=/root/.cache/ms-playwright
 
 # /usr/local/bin/chrome: chromium (full build) 実体への symlink。
-# mermaid-cli/marp-cli から同一バイナリを再利用させ、二重ダウンロードを防ぐ
-# （後段 Diagram Tools セクションの PUPPETEER_EXECUTABLE_PATH / CHROME_PATH参照）。
-# --no-shell: chromium-headless-shell（arm64 実測 345MB）を入れない。
-# mermaid-cli/marp-cli は chromium 本体しか使わず、Playwright 自身の headless
-# 実行も shell 未インストール時は chromium 本体にフォールバックする
-# （公式ドキュメントに明記されたサポート済みオプション）。
+# mermaid-cli/marp-cli から同一バイナリを再利用させ、二重ダウンロードを防ぐ。
+# （後段 Diagram Tools セクションの PUPPETEER_EXECUTABLE_PATH / CHROME_PATH参照）
 RUN --mount=type=cache,target=/root/.npm,sharing=locked \
     npm install -g "@playwright/cli@${PLAYWRIGHT_CLI_VERSION}" \
                    "playwright@${PLAYWRIGHT_BROWSERS_VERSION}" && \
     npx --yes "playwright@${PLAYWRIGHT_BROWSERS_VERSION}" install chromium --no-shell && \
-    ln -s "$(find /root/.cache/ms-playwright -name chrome -type f -executable | head -n1)" /usr/local/bin/chrome && \
+    chrome_bin="$(find /root/.cache/ms-playwright -name chrome -type f -executable | head -n1)" && \
+    # find が空だと ln -s "" が成立して壊れたリンクができるため、ここで失敗させる。
+    [ -n "$chrome_bin" ] || { echo "chromium の実体が見つかりません" >&2; exit 1; } && \
+    ln -s "$chrome_bin" /usr/local/bin/chrome && \
     npm cache clean --force
 
 # ------------------------------------------------------------------------------
@@ -282,11 +286,11 @@ RUN case ${TARGETARCH} in \
 ENV GOOGLE_CLOUD_LOCATION=global \
     GOOGLE_GENAI_USE_VERTEXAI=true \
     ADK_SUPPRESS_GEMINI_LITELLM_WARNINGS=true \
-    ANTIGRAVITY_VERSION=1.6.1 \
-    ANTIGRAVITY_AMD64_URL=https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.1-5833254750781440/linux-x64/cli_linux_x64.tar.gz \
-    ANTIGRAVITY_AMD64_SHA512=30b9f46b8d3574f6b264ea4599d98ef026e32b46e0bcb1605221d8e2796968adf7ab5e5fafefde73719bca5fc3cc481fdc2716061d0463c76961533e3ebcf2c0 \
-    ANTIGRAVITY_ARM64_URL=https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.1-5833254750781440/linux-arm/cli_linux_arm64.tar.gz \
-    ANTIGRAVITY_ARM64_SHA512=285b61051acd1d6ff45caf837e7ec8c967fd19ebaae3f9f497f1e1518d90c7eed0cff59a5d210d59f52488655868e405f4fef4cd3d9c9908cd7288edf75cd474
+    ANTIGRAVITY_VERSION=1.6.6 \
+    ANTIGRAVITY_AMD64_URL=https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.6-5246849309868032/linux-x64/cli_linux_x64.tar.gz \
+    ANTIGRAVITY_AMD64_SHA512=c094bc26f28e5fe1808ad9dc68362cb1e3d3baa02ddbc7431da85aee76a240887556cb34f412810cc953851b32e5cb9667013795d574b1bcfbb637c89f49c96a \
+    ANTIGRAVITY_ARM64_URL=https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.6-5246849309868032/linux-arm/cli_linux_arm64.tar.gz \
+    ANTIGRAVITY_ARM64_SHA512=cadbc20a94043e7fd7d0c5441bdb98f8545171e8f9aa4f6cd68656278e12d6a9b1853928e26e334133bd6f0ecf25aaa74622f2f76960ee92f308c342e648e900
 
 RUN case ${TARGETARCH} in \
          "amd64") AGY_URL="${ANTIGRAVITY_AMD64_URL}"; AGY_SHA512="${ANTIGRAVITY_AMD64_SHA512}" ;; \
@@ -307,8 +311,8 @@ RUN case ${TARGETARCH} in \
 # ARCHGATE_GIT_SHA: the git commit SHA corresponding to ARCHGATE_VERSION.
 # Update both together when bumping the version.
 # To find the SHA: npm view archgate@<version> gitHead
-ENV ARCHGATE_VERSION=0.63.0 \
-    ARCHGATE_GIT_SHA=22df2f144b410c8519b8fca4c4a41829376c2e15 \
+ENV ARCHGATE_VERSION=0.63.2 \
+    ARCHGATE_GIT_SHA=bc21b1ef74409f17e71c707bee3762700ed48891 \
     ARCHGATE_TELEMETRY=0
 
 RUN if [ "$TARGETARCH" = "arm64" ]; then \

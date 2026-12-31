@@ -4,11 +4,13 @@
 # Global Arguments
 # ==============================================================================
 ARG DEBIAN_VERSION=trixie-20261218
+# バージョンを上げるときは digest も取り直すこと
+ARG DEBIAN_IMAGE_DIGEST=sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c
 
 # ==============================================================================
 # Development Environment
 # ==============================================================================
-FROM debian:${DEBIAN_VERSION}
+FROM debian:${DEBIAN_VERSION}@${DEBIAN_IMAGE_DIGEST}
 
 ARG TARGETARCH
 
@@ -84,7 +86,7 @@ ENV UV_VERSION=0.14.0
 RUN curl -LsSf "https://astral.sh/uv/${UV_VERSION}/install.sh" | sh \
     && /root/.local/bin/uv --version | grep -q "${UV_VERSION}"
 ENV PATH=/root/.local/bin:$PATH \
-    CHECKOV_VERSION=3.4.15
+    CHECKOV_VERSION=3.4.20
 
 RUN uv tool install "checkov==${CHECKOV_VERSION}"
 
@@ -93,9 +95,10 @@ RUN uv tool install "checkov==${CHECKOV_VERSION}"
 # ------------------------------------------------------------------------------
 ENV NPM_VERSION=12.2.3 \
     NODE_VERSION=26.15.1 \
-    PNPM_VERSION=12.30.1 \
-    RULESYNC_VERSION=43.8.0
+    PNPM_VERSION=12.31.0 \
+    RULESYNC_VERSION=59.0.0
 
+# nosemgrep: supply-chain-curl-pipe-shell -- apt リポジトリの登録だけで、nodejs の版は次行で固定している
 RUN curl -fsSL https://deb.nodesource.com/setup_current.x | bash - \
     && apt-get install -y --no-install-recommends "nodejs=${NODE_VERSION}-1nodesource1"
 
@@ -135,17 +138,16 @@ ENV PLAYWRIGHT_BROWSERS_VERSION=1.66.1 \
     PLAYWRIGHT_BROWSERS_PATH=/root/.cache/ms-playwright
 
 # /usr/local/bin/chrome: chromium (full build) 実体への symlink。
-# mermaid-cli/marp-cli から同一バイナリを再利用させ、二重ダウンロードを防ぐ
-# （後段 Diagram Tools セクションの PUPPETEER_EXECUTABLE_PATH / CHROME_PATH参照）。
-# --no-shell: chromium-headless-shell（arm64 実測 345MB）を入れない。
-# mermaid-cli/marp-cli は chromium 本体しか使わず、Playwright 自身の headless
-# 実行も shell 未インストール時は chromium 本体にフォールバックする
-# （公式ドキュメントに明記されたサポート済みオプション）。
+# mermaid-cli/marp-cli から同一バイナリを再利用させ、二重ダウンロードを防ぐ。
+# （後段 Diagram Tools セクションの PUPPETEER_EXECUTABLE_PATH / CHROME_PATH参照）
 RUN --mount=type=cache,target=/root/.npm,sharing=locked \
     npm install -g "@playwright/cli@${PLAYWRIGHT_CLI_VERSION}" \
                    "playwright@${PLAYWRIGHT_BROWSERS_VERSION}" && \
     npx --yes "playwright@${PLAYWRIGHT_BROWSERS_VERSION}" install chromium --no-shell && \
-    ln -s "$(find /root/.cache/ms-playwright -name chrome -type f -executable | head -n1)" /usr/local/bin/chrome && \
+    chrome_bin="$(find /root/.cache/ms-playwright -name chrome -type f -executable | head -n1)" && \
+    # find が空だと ln -s "" が成立して壊れたリンクができるため、ここで失敗させる。
+    [ -n "$chrome_bin" ] || { echo "chromium の実体が見つかりません" >&2; exit 1; } && \
+    ln -s "$chrome_bin" /usr/local/bin/chrome && \
     npm cache clean --force
 
 # ------------------------------------------------------------------------------
@@ -169,8 +171,8 @@ RUN case ${TARGETARCH} in \
 # ARCHGATE_GIT_SHA: the git commit SHA corresponding to ARCHGATE_VERSION.
 # Update both together when bumping the version.
 # To find the SHA: npm view archgate@<version> gitHead
-ENV ARCHGATE_VERSION=0.63.0 \
-    ARCHGATE_GIT_SHA=22df2f144b410c8519b8fca4c4a41829376c2e15 \
+ENV ARCHGATE_VERSION=0.63.2 \
+    ARCHGATE_GIT_SHA=bc21b1ef74409f17e71c707bee3762700ed48891 \
     ARCHGATE_TELEMETRY=0
 
 RUN if [ "$TARGETARCH" = "arm64" ]; then \
